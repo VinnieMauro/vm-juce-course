@@ -3,6 +3,11 @@
 namespace tremolo {
 class Tremolo {
 public:
+  //Tipi di forma d'onda di LFO: creiamo una classe enum che li raccoglie (la variabile currentLfo permette di sapere quale forma d'onda stiamo usando, la instanziamo come membro private della classe)
+  enum class LfoWaveform {
+    sine,
+  };
+
   //Costruttore:
   Tremolo() {
     lfo.setFrequency(5.f, true);
@@ -32,7 +37,11 @@ public:
       //Calcola il valore dell'LFO per questo frame
       const auto lfoValue = lfo.processSample(0.f);
 
-      // TODO: calculate the modulation value
+      //Depth della modulazione (valore noto, dunque usiamo constexpr per calcolarlo a compile time)
+      constexpr auto modulationDepth = 0.4f;
+
+      //Calcolo del valore della modulazione (necessario calcolarlo a runtime perché dipende dal valore dell'LFO)
+      const auto modulationValue = modulationDepth * ((lfoValue + 1.f) * 0.5f);
 
       // for each channel sample in the frame
       for (const auto channelIndex :
@@ -40,8 +49,8 @@ public:
         // get the input sample
         const auto inputSample = buffer.getSample(channelIndex, frameIndex);
 
-        //TEST: assegnamo direttamente all'output il valore del'LFO e lo scaliamo per evitare di avere un volume troppo alto
-        const auto outputSample = 0.1f * lfoValue;
+        //Moduliamo ogni sample del frame (quindi uno per canale del buffer) moltiplicandolo per il valore della modulazione
+        const auto outputSample = inputSample * modulationValue;;
 
         // set the output sample
         buffer.setSample(channelIndex, frameIndex, outputSample);
@@ -57,5 +66,8 @@ public:
 private:
   // You should put class members and private functions here
   juce::dsp::Oscillator<float> lfo {[](auto phase){return std::sin(phase);}};
+
+  //Variabile che indica l'attuale forma d'onda dell'LFO; l'enum LfoWaveform è definito in public
+  LfoWaveform currentLfo = LfoWaveform::sine;
 };
 }  // namespace tremolo
