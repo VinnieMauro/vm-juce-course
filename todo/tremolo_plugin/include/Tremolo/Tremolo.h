@@ -4,13 +4,18 @@ namespace tremolo {
 class Tremolo {
 public:
   //Tipi di forma d'onda di LFO: creiamo una classe enum che li raccoglie (la variabile currentLfo permette di sapere quale forma d'onda stiamo usando, la instanziamo come membro private della classe)
-  enum class LfoWaveform {
-    sine,
+  //N.B.: Specifichiamo che il tipo sottostante dell'enum è size_t, così possiamo usarlo come indice per accedere agli LFO nell'array (e possiamo usare toUnderlyingType per convertire l'enum in un intero)
+  enum class LfoWaveform : size_t {
+    sine = 0,
   };
 
   //Costruttore:
   Tremolo() {
-    lfo.setFrequency(5.f, true);
+
+    //Imposta frequenza per ogni lfo
+    for (auto& lfo : lfos) {
+      lfo.setFrequency(5.f, true);
+    }
   }
 
   void prepare(double sampleRate, int expectedMaxFramesPerBlock) {
@@ -25,8 +30,10 @@ public:
       .numChannels = 1u,
     };
 
-    //Prepariamo l'oscillatore con il processSpec
-    lfo.prepare(processSpec);
+    //Prepariamo ciascun lfo dell'array con il processSpec
+    for (auto& lfo : lfos) {
+      lfo.prepare(processSpec);
+    }
 
   }
 
@@ -34,8 +41,8 @@ public:
     // for each frame
     for (const auto frameIndex : std::views::iota(0, buffer.getNumSamples())) {
 
-      //Calcola il valore dell'LFO per questo frame
-      const auto lfoValue = lfo.processSample(0.f);
+      //Calcola il valore dell'LFO per questo frame usando la funzione getNextLfoValue, che restituisce il valore dell'LFO selezionato (quindi quello indicato da currentLfo)
+      const auto lfoValue = getNextLfoValue();
 
       //Depth della modulazione (valore noto, dunque usiamo constexpr per calcolarlo a compile time)
       constexpr auto modulationDepth = 0.4f;
@@ -59,13 +66,23 @@ public:
   }
 
   void reset() noexcept {
-    //Reset di lfo
-    lfo.reset();
+
+    //Reset di ciascun lfo dell'array
+    for (auto& lfo : lfos) {
+      lfo.reset();
+    }
+
   }
 
 private:
   // You should put class members and private functions here
-  juce::dsp::Oscillator<float> lfo {[](auto phase){return std::sin(phase);}};
+
+  //Funzione che restituisce il valore dell'LFO selezionato (quindi quello indicato da currentLfo); usiamo toUnderlyingType per convertire l'enum in un intero che rappresenta l'indice dell'LFO nell'array
+  float getNextLfoValue() {
+    return lfos[juce::toUnderlyingType(currentLfo)].processSample(0.f);
+  }
+  //Array di Oscillator che rappresentano i vari lfo con le varie forme d'onda
+  std::array<juce::dsp::Oscillator<float>, 1> lfos {juce::dsp::Oscillator<float> {[] (auto phase) { return std::sin(phase); }}};
 
   //Variabile che indica l'attuale forma d'onda dell'LFO; l'enum LfoWaveform è definito in public
   LfoWaveform currentLfo = LfoWaveform::sine;
